@@ -143,7 +143,7 @@ Seven modules. Each owns its data and its tables; nothing reads another service'
 | --- | --- | --- |
 | `api-gateway` | 8080 | Routing, JWT verification at the edge, Redis rate limiting, CORS |
 | `user-service` | 8081 | Accounts, phone OTP, rotating refresh tokens, profiles, the tag vocabulary |
-| `listing-service` | 8082 | Listings (all seven kinds), photos, availability, the nearby feed |
+| `listing-service` | 8082 | Listings (all eight kinds), photos, availability, the nearby feed |
 | `search-service` | 8083 | A read model of every live listing and member; sentence parsing; the map |
 | `booking-service` | 8084 | The request state machine, the price breakdown, chat over STOMP |
 | `payment-service` | 8085 | Fee configuration, payments, deposit holds, payouts |
@@ -292,9 +292,9 @@ log the member out.
 .\scripts\services.ps1 test      # or: cd services; mvn -s settings-central.xml test
 ```
 
-69 tests across thirteen classes, all green on a clean build (16 October 2026). They cover the
+108 tests across eighteen classes, all green (29 December 2026). They cover the
 parts where a bug costs someone money, a wasted trip or a leaked chat: the request state machine,
-the fee arithmetic, the query parser, the geo rounding, the auth endpoints, listing status
+the fee arithmetic, what a parcel must declare and who may hand it over, the query parser, the geo rounding, the auth endpoints, listing status
 guards, the idempotency guard, who may subscribe to a chat thread, that the chat socket refuses client SEND, and which paths
 the gateway lets through without a token. Integration tests over Testcontainers are the
 obvious next layer.

@@ -96,8 +96,9 @@ licence/insurance refs, languages, contact phone. State `PENDING`, `ACTIVE` or `
 | `TRADE_SERVICE`, `SKILL_FOR_HIRE`, `TEACHING` | `priceMinor` + `unit`; may be **home visit** | Yes |
 | `SPACE_OR_VEHICLE` | `priceMinor` + `unit` (+ deposit) | Yes |
 | `OPEN_NEED` | no price | No |
+| `PARCEL_CARRY` | `priceMinor` (may be 0) + `trip`; the server sets `unit = HALF_KG`, no deposit | Only through the parcel endpoints, see [§6](#parcels-and-excess-luggage) |
 
-Units: `HOUR`, `DAY`, `WEEK`, `SESSION`, `ITEM`. The database enforces "price present unless
+Units: `HOUR`, `DAY`, `WEEK`, `SESSION`, `ITEM`, and `HALF_KG` on a trip only. The database enforces "price present unless
 `OPEN_NEED`" (`listing_price_present`); the API returns `price_required`.
 
 ### Limits
@@ -210,6 +211,33 @@ State machine: see [02 §6.3](02-architecture.md#63-booking-lifecycle). Legal mo
 `BookingRequest.ALLOWED`. **Only `RequestService` calls `transitionTo`**, and every move writes a
 `request_transition` row (from, to, actor, reason, at).
 
+### Parcels and excess luggage
+
+A traveller posts a **trip** (`PARCEL_CARRY`): route, date, mode, spare weight, and a flight number
+if they fly. A **parcel** is a booking request on that trip, so the state machine, audit trail,
+breakdown and chat are the same ones. What differs:
+
+| Rule | Code |
+| --- | --- |
+| The **sender** must be ID checked. The traveller need not be | `id_check_first` |
+| A photo of the parcel **wrapped** is required to send the request, and must be the sender's own upload | `wrapped_photo_required`, `bad_photo` |
+| Contents, weight and value are declared, and the sender confirms nothing is prohibited | `declaration_required` |
+| A `PARCEL` names who collects it. The traveller sees that person's name and number only while the request is `ACCEPTED` or `IN_PROGRESS` | `receiver_required` |
+| `EXCESS_LUGGAGE` needs a flight, and **both people on the same one** | `not_a_flight`, `flight_no_required`, `different_flight` |
+| Charged per **started** half kilo: 500 g is one unit, 501 g is two | — |
+| A trip fills up by **weight, not days**. Checked on quote, create and accept; delivered parcels still count | `over_capacity` |
+| Only the **traveller** can say they have it (`start`) | `forbidden` |
+| It cannot be completed before it was received | `not_handed_over` |
+| It cannot be cancelled once the traveller has it | `parcel_in_transit` |
+| The traveller marks it delivered, which gives the **sender** a six-digit code. Only the sender ever sees it | `not_in_transit`, `not_marked_delivered` |
+| Only the **traveller entering that code** completes it, and completion is what makes the payment payable | `code_required`, `code_wrong` |
+| Five tries per code, then only the sender can replace it | `code_locked` |
+| An unanswered request expires after 48 h or when the trip is over, whichever is first | — |
+| The ordinary quote and create endpoints refuse a trip | `parcel_details_required` |
+
+The parcel row is written once and has no update path. Trips whose date has passed are unlisted by
+a sweep, which also takes them out of search.
+
 ### Chat
 
 One thread per request, between the two parties only. Messages are posted over **REST**
@@ -225,7 +253,7 @@ count is per request.
 | **Payment** | Opened by `RequestAccepted` (one per request: unique `request_id`). States `PENDING`, `AUTHORISED`, `SETTLED`, `FAILED`, `REFUNDED`. The fee is **stored on the row** at creation. ⚠ No transition map: `moveTo` accepts any state. |
 | **Webhook** | `POST /api/webhooks/gateway {gatewayRef, type}`. Idempotent on `gateway_ref` (unique). `payment.settled` emits `PaymentSettled`. The webhook is treated as the source of truth over local state. No signature check yet. |
 | **Deposit hold** | Created with the payment when the deposit is > 0. Released on `RequestCompleted` or `RequestCancelled` unless a claim is `OPEN`. Claim states `NONE`, `OPEN`, `UPHELD`, `REJECTED` (the claim flow is not built). |
-| **Payout** | `closePeriod` rolls up `SETTLED` payments into one payout per owner per month (`YYYY-MM`), unique on `(owner, period)`. Not scheduled yet. |
+| **Payout** | `closePeriod` rolls up `SETTLED` payments whose request has **completed** into one payout per owner per month (`YYYY-MM`), unique on `(owner, period)`. Not scheduled yet. |
 
 ## 8. Notifications (notification-service)
 
@@ -234,7 +262,7 @@ count is per request.
 - Every notification is written to the **inbox** (idempotent on `event_id`), then offered to each
   channel whose `supports(hint)` matches. Today push only **logs**, and SMS is off.
 - Kinds in use: `welcome`, `request_received`, `request_accepted`, `request_declined`,
-  `request_completed`, `request_cancelled`, `request_expired`, `message`,
+  `request_completed`, `request_cancelled`, `parcel_picked_up`, `parcel_delivered`, `request_expired`, `message`,
   `verification_submitted`, `id_checked`, `professional_active`, `verification_rejected`,
   `professional_suspended`, `digest`.
 

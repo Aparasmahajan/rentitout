@@ -1,8 +1,8 @@
 import { Link } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
-import { KIND_LABEL, distance, initials, money, rate } from '@/lib/format';
+import { KIND_LABEL, day, distance, initials, kilos, money, rate } from '@/lib/format';
 import { useTheme } from '@/lib/useTheme';
-import type { ListingKind } from '@/lib/types';
+import type { ListingKind, Trip } from '@/lib/types';
 
 interface Props {
   listing: {
@@ -17,6 +17,7 @@ interface Props {
     distanceKm: number;
     status?: string;
     owner?: { displayName: string | null; areaLabel: string | null } | null;
+    trip?: Trip | null;
   };
   showStatus?: boolean;
 }
@@ -47,6 +48,12 @@ export function ListingCardView({ listing, showStatus }: Props) {
           </View>
 
           <Text style={s.h3}>{listing.title}</Text>
+          {listing.trip ? (
+            <Text style={s.muted}>
+              {listing.trip.fromLabel} → {listing.trip.toLabel} · {day(listing.trip.travelDate)} · up to{' '}
+              {kilos(listing.trip.spareGrams)}
+            </Text>
+          ) : null}
 
           <View style={s.between}>
             <Text style={s.price}>

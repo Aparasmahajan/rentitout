@@ -6,11 +6,12 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { BookingSheet } from '@/components/BookingSheet';
 import { CommentThread } from '@/components/CommentThread';
+import { ParcelSheet } from '@/components/ParcelSheet';
 import { Ratings, Stars } from '@/components/Ratings';
 import { ReportControl } from '@/components/ReportControl';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { KIND_LABEL, distance, money, rate } from '@/lib/format';
+import { KIND_LABEL, MODE_LABEL, day, distance, kilos, money, rate } from '@/lib/format';
 
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -116,6 +117,23 @@ export default function ListingPage() {
         <p className="muted">Refundable deposit {money(l.depositMinor, l.currency)}</p>
       )}
 
+      {l.trip && (
+        <div className="card stack" style={{ padding: 'var(--s4)', gap: 6 }}>
+          <strong>
+            {l.trip.fromLabel} → {l.trip.toLabel}
+          </strong>
+          <span>
+            {day(l.trip.travelDate)} · {MODE_LABEL[l.trip.mode]}
+            {l.trip.flightNo ? ` ${l.trip.flightNo}` : ''} · carries up to {kilos(l.trip.spareGrams)}
+          </span>
+          <span className="muted">
+            Everything sent is declared and photographed wrapped before it is handed over.
+            {l.trip.mode === 'FLIGHT' &&
+              ' On the same flight and over your own limit? They can take your excess luggage too.'}
+          </span>
+        </div>
+      )}
+
       {l.description && <p style={{ maxWidth: '62ch' }}>{l.description}</p>}
 
       {l.homeVisit && (
@@ -168,7 +186,9 @@ export default function ListingPage() {
       ) : bookable ? (
         <>
           <button className="btn block" onClick={askToBook}>
-            {signedIn ? 'Request this' : 'Sign in to request'}
+            {l.trip
+              ? signedIn ? 'Send something with them' : 'Sign in to send something'
+              : signedIn ? 'Request this' : 'Sign in to request'}
           </button>
           {!signedIn && (
             <p className="muted" style={{ textAlign: 'center' }}>
@@ -200,7 +220,12 @@ export default function ListingPage() {
         </div>
       )}
 
-      {booking && <BookingSheet listing={l} onClose={() => setBooking(false)} />}
+      {booking &&
+        (l.trip ? (
+          <ParcelSheet listing={l} trip={l.trip} onClose={() => setBooking(false)} />
+        ) : (
+          <BookingSheet listing={l} onClose={() => setBooking(false)} />
+        ))}
     </section>
   );
 }

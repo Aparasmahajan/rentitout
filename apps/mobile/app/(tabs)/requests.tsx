@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { day, money, when } from '@/lib/format';
+import { day, money, unitCount, when } from '@/lib/format';
 import { space } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 
@@ -68,8 +68,7 @@ export default function RequestsScreen() {
                 </View>
                 <View style={s.between}>
                   <Text style={s.muted}>
-                    {day(item.startDate)} · {item.units} {item.unit.toLowerCase()}
-                    {item.units > 1 ? 's' : ''}
+                    {day(item.startDate)} · {unitCount(item.units, item.unit)}
                   </Text>
                   <Text style={s.price}>{money(item.breakdown.totalMinor, item.breakdown.currency)}</Text>
                 </View>

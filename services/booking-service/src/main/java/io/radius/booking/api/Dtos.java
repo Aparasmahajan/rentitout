@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -33,7 +35,45 @@ public final class Dtos {
                                   UUID ownerId, LocalDate startDate, LocalDate endDate, int units,
                                   String unit, String message, String status, Breakdown breakdown,
                                   Instant createdAt, Instant expiresAt, long unreadCount,
-                                  boolean iAmOwner, List<TransitionDto> history) {}
+                                  boolean iAmOwner, List<TransitionDto> history,
+                                  /** Only when the request is to carry something on a trip. */
+                                  ParcelDto parcel) {}
+
+    // ---- parcels -----------------------------------------------------------
+
+    public record ParcelQuoteRequest(@NotNull UUID listingId, @Min(1) @Max(50_000) int weightGrams) {}
+
+    /**
+     * No date and no unit count: the trip has the date and the weight decides
+     * the count. The photo and the declaration are checked in the domain rather
+     * than annotated here, so each is refused with its own code.
+     */
+    public record CreateParcelRequest(
+            @NotNull UUID listingId,
+            @NotBlank @Pattern(regexp = "PARCEL|EXCESS_LUGGAGE") String purpose,
+            @NotBlank @Size(max = 300) String contents,
+            @Min(1) @Max(50_000) int weightGrams,
+            @NotNull @PositiveOrZero Long declaredValueMinor,
+            @Size(max = 200) String wrappedPhotoKey,
+            boolean nothingProhibited,
+            @Size(max = 12) String flightNo,
+            @Size(max = 60) String receiverName,
+            @Pattern(regexp = "\\+?[0-9]{8,15}") String receiverPhone,
+            @Size(max = 500) String message) {}
+
+    /** The receiver is null to the traveller except while they are carrying the parcel, or about to. */
+    public record ParcelDto(String purpose, String contents, int weightGrams, long declaredValueMinor,
+                            String wrappedPhotoUrl, String fromLabel, String toLabel, String mode,
+                            String flightNo, String receiverName, String receiverPhone,
+                            Instant declaredAt,
+                            /** When the traveller said it was delivered. Null until then. */
+                            Instant deliveryClaimedAt,
+                            /** Only ever sent to the sender. The traveller has to be given it. */
+                            String deliveryCode,
+                            boolean deliveryCodeLocked) {}
+
+    /** The code is only for a parcel; completing anything else sends no body. */
+    public record CompleteRequest(@Size(max = 10) String code) {}
 
     public record TransitionDto(String from, String to, UUID actorId, String reason, Instant at) {}
 

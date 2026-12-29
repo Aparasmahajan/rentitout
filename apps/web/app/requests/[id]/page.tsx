@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { ParcelCard } from '@/components/ParcelCard';
+import { ParcelDelivery } from '@/components/ParcelDelivery';
 import { ApiError, api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
-import { STATUS_TONE, day, money, when } from '@/lib/format';
+import { STATUS_TONE, day, money, unitCount, when } from '@/lib/format';
 import { useThread } from '@/lib/useThread';
 
 export default function RequestThreadPage() {
@@ -20,6 +22,9 @@ export default function RequestThreadPage() {
   const request = useQuery({
     queryKey: ['request', id],
     queryFn: () => api.requests.get(id),
+    // The delivery code appears because of something the other person did.
+    refetchInterval: (query) =>
+      query.state.data?.parcel && query.state.data.status === 'IN_PROGRESS' ? 10_000 : false,
   });
 
   useEffect(() => {
@@ -39,6 +44,18 @@ export default function RequestThreadPage() {
 
   const r = request.data;
   const b = r.breakdown;
+  const parcel = r.parcel;
+  const role = parcel
+    ? r.iAmOwner ? 'you are carrying' : 'you are sending'
+    : r.iAmOwner ? 'you are lending' : 'you are borrowing';
+  // Once a parcel is accepted the traveller answers for it, so only they say
+  // they have it. A traveller whose plans change must also be able to back out.
+  const canStart = r.status === 'ACCEPTED' && (!parcel || r.iAmOwner);
+  // A parcel is finished with a code instead: see ParcelDelivery.
+  const canComplete = !parcel && (r.status === 'IN_PROGRESS' || r.status === 'ACCEPTED');
+  const canCancel =
+    (!r.iAmOwner && (r.status === 'SENT' || r.status === 'ACCEPTED')) ||
+    (Boolean(parcel) && r.iAmOwner && r.status === 'ACCEPTED');
 
   return (
     <section className="stack" style={{ paddingTop: 'var(--s5)' }}>
@@ -53,9 +70,10 @@ export default function RequestThreadPage() {
 
       <p className="muted">
         {day(r.startDate)}
-        {r.endDate !== r.startDate ? ` → ${day(r.endDate)}` : ''} · {r.units} {r.unit.toLowerCase()}
-        {r.units > 1 ? 's' : ''} · {r.iAmOwner ? 'you are lending' : 'you are borrowing'}
+        {r.endDate !== r.startDate ? ` → ${day(r.endDate)}` : ''} · {unitCount(r.units, r.unit)} · {role}
       </p>
+
+      {parcel && <ParcelCard parcel={parcel} currency={b.currency} />}
 
       <div className="card stack" style={{ padding: 'var(--s4)' }}>
         <div className="between">
@@ -64,10 +82,12 @@ export default function RequestThreadPage() {
           </span>
           <span>{money(b.amountMinor, b.currency)}</span>
         </div>
-        <div className="between">
-          <span className="muted">Refundable deposit</span>
-          <span>{money(b.depositMinor, b.currency)}</span>
-        </div>
+        {!parcel && (
+          <div className="between">
+            <span className="muted">Refundable deposit</span>
+            <span>{money(b.depositMinor, b.currency)}</span>
+          </div>
+        )}
         <div className="between">
           <span className="muted">{b.feeLabel}</span>
           <span>{money(b.feeMinor, b.currency)}</span>
@@ -81,6 +101,22 @@ export default function RequestThreadPage() {
 
       {act.isError && <div className="error">{(act.error as ApiError).message}</div>}
 
+      {parcel && r.iAmOwner && r.status === 'ACCEPTED' && (
+        <div className="notice">
+          Check it against the photo before you take it, and ask to see inside if you want to.
+          {parcel.mode === 'FLIGHT' &&
+            ' Airport security will ask whether you packed your own bag: say that you are carrying this for someone.'}{' '}
+          If anything is off, cancel instead.
+        </div>
+      )}
+      {parcel && !r.iAmOwner && r.status === 'ACCEPTED' && (
+        <p className="muted">They confirm here once they have it and it matches your photo.</p>
+      )}
+
+      {parcel && r.status === 'IN_PROGRESS' && (
+        <ParcelDelivery requestId={r.id} parcel={parcel} carrying={r.iAmOwner} />
+      )}
+
       <div className="row">
         {r.iAmOwner && r.status === 'SENT' && (
           <>
@@ -92,17 +128,17 @@ export default function RequestThreadPage() {
             </button>
           </>
         )}
-        {r.status === 'ACCEPTED' && (
+        {canStart && (
           <button className="btn grow" onClick={() => act.mutate('start')} disabled={act.isPending}>
-            Handed over
+            {parcel ? 'I have it, and it matches' : 'Handed over'}
           </button>
         )}
-        {(r.status === 'IN_PROGRESS' || r.status === 'ACCEPTED') && (
+        {canComplete && (
           <button className="btn ghost grow" onClick={() => act.mutate('complete')} disabled={act.isPending}>
             Mark complete
           </button>
         )}
-        {(r.status === 'SENT' || r.status === 'ACCEPTED') && !r.iAmOwner && (
+        {canCancel && (
           <button className="btn danger grow" onClick={() => act.mutate('cancel')} disabled={act.isPending}>
             Cancel
           </button>

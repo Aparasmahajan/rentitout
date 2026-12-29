@@ -57,13 +57,13 @@ All records live in `services/common/src/main/java/io/radius/common/events/Radiu
 | --- | --- | --- |
 | `ListingPublished` | `listingId, ownerId, kind, title, description, priceMinor, unit, depositMinor, buyPriceMinor, lat, lon, tags[], photoUrl, at` | `ListingService.create` (`photoUrl` is always null here) |
 | `ListingUpdated` | same + `status` | `update`, `setStatus` (pause/resume), `attachPhoto` |
-| `ListingUnlisted` | `listingId, ownerId, reason, at` | owner delete (`owner_unlisted`); moderator unlist (`moderated[: note]`) |
+| `ListingUnlisted` | `listingId, ownerId, reason, at` | owner delete (`owner_unlisted`); moderator unlist (`moderated[: note]`); sweep after the travel date (`trip_departed`) |
 
 ### `radius.request.v1`
 
 | Event | Fields | Published from |
 | --- | --- | --- |
-| `RequestCreated` | `requestId, listingId, listingTitle, requesterId, ownerId, startDate, units, unit, amountMinor, depositMinor, at` | `RequestService.create` |
+| `RequestCreated` | `requestId, listingId, listingTitle, requesterId, ownerId, startDate, units, unit, amountMinor, depositMinor, at` | `RequestService.create`, `createParcel` |
 | `RequestAccepted` | `requestId, listingId, requesterId, ownerId, startDate, endDate, amountMinor, depositMinor, at` | `RequestService.accept` |
 | `RequestDeclined` | `requestId, listingId, requesterId, ownerId, reason, at` | `RequestService.decline` |
 | `RequestCompleted` | `requestId, listingId, requesterId, ownerId, amountMinor, depositMinor, at` | `RequestService.complete` |
@@ -71,7 +71,7 @@ All records live in `services/common/src/main/java/io/radius/common/events/Radiu
 | `MessagePosted` | `messageId, requestId, senderId, recipientId, preview (≤80 chars), at` | `ChatService.post` |
 
 `start` (→ IN_PROGRESS) and the expiry sweep (→ EXPIRED) publish **no** request event. Expiry
-sends only a notification.
+sends only a notification. `start` on a parcel notifies the sender (`parcel_picked_up`).
 
 ### `radius.payment.v1`
 
@@ -224,6 +224,7 @@ implements `Channel`. `device_token` is already in the schema.
 | Outbox drain | every 500 ms (`radius.outbox.interval-ms`) | `common/outbox/OutboxPublisher` |
 | Outbox cleanup | `0 15 3 * * *` (`radius.outbox.cleanup-cron`) | same |
 | Expire `SENT` requests (48 h, 100 per run) | every 60 s (`radius.booking.expiry-interval-ms`) | `RequestService.expireStaleRequests` |
+| Unlist departed trips (100 per run) | every 5 min (`radius.listing.trip-sweep-ms`) | `ListingService.unlistDepartedTrips` |
 | Saved-search daily digest | `0 0 8 * * *` (`radius.search.digest-cron`) | `SavedSearchService.runDailyDigest` |
 
 Crons use the JVM's time zone. None of them has a distributed lock yet.

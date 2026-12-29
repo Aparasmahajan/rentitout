@@ -131,6 +131,21 @@ Every service returns:
 | `listing_unlisted` | 409 | Pausing or resuming a listing that is `UNLISTED` (taken down by a moderator, or deleted by its owner) |
 | `dates_taken` | 409 | Clash with a blocked range or another accepted booking |
 | `not_bookable` | 400 | Listing has no rate (e.g. a pure sale or an open need) |
+| `trip_required` / `trip_not_expected` / `not_on_a_trip` | 400 | A `PARCEL_CARRY` listing without a trip; a trip on another kind; a unit, deposit, sale price or home visit on a trip |
+| `trip_departed` | 400 (listing) / 409 (parcel) | The travel date has passed |
+| `bad_flight_no` / `flight_no_required` | 400 | Not a flight number / missing where one is needed |
+| `parcel_details_required` | 400 | An ordinary quote or request on a trip; use the parcel endpoints |
+| `not_a_trip` / `not_a_flight` | 400 | A parcel on a listing that is not a trip / excess luggage on a trip that is not a flight |
+| `wrapped_photo_required` / `bad_photo` | 400 | No photo of the wrapped parcel / not a photo this sender uploaded |
+| `declaration_required` / `receiver_required` | 400 | Contents not confirmed / nobody named to collect a parcel |
+| `different_flight` | 409 | Excess luggage with someone on another flight |
+| `over_capacity` | 409 | Heavier than the room left on the trip |
+| `not_handed_over` | 409 | Completing a parcel the traveller has not confirmed receiving |
+| `parcel_in_transit` | 409 | Cancelling a parcel the traveller already has |
+| `not_a_parcel` / `not_in_transit` | 400 / 409 | A delivery code for an ordinary booking / for a parcel the traveller does not have |
+| `not_marked_delivered` | 409 | The traveller has not said it is delivered, so there is no code yet |
+| `code_required` / `code_wrong` | 400 | Finishing a parcel without the sender's code / with another one |
+| `code_locked` | 409 | Five wrong codes. The sender has to make a new one |
 
 ## 4. user-service
 
@@ -196,6 +211,7 @@ returned object keys are sent here.
 | POST | `/api/listings` | member | `CreateListingRequest` → **201** `ListingResponse`. Emits `ListingPublished` |
 | PATCH | `/api/listings/{id}` | owner | any subset of the create fields → `ListingResponse`. Emits `ListingUpdated` |
 | GET | `/api/listings/mine` | member | → `ListingCard[]` (all statuses) |
+| GET | `/api/listings/on-flight?flightNo&date` | member | → `ListingCard[]`: live trips on that flight, ignoring the radius |
 | GET | `/api/listings/{id}` | guest | → `ListingResponse` (a non-live listing is visible to its owner only) |
 | POST | `/api/listings/{id}/pause` / `resume` | owner | → `ListingResponse` |
 | DELETE | `/api/listings/{id}` | owner | → `ListingResponse` (status `UNLISTED`) |
@@ -207,14 +223,18 @@ returned object keys are sent here.
 
 ```ts
 CreateListingRequest = {
-  kind: 'RENT_ITEM'|'SELL_ITEM'|'TRADE_SERVICE'|'SKILL_FOR_HIRE'|'TEACHING'|'SPACE_OR_VEHICLE'|'OPEN_NEED',
+  kind: 'RENT_ITEM'|'SELL_ITEM'|'TRADE_SERVICE'|'SKILL_FOR_HIRE'|'TEACHING'|'SPACE_OR_VEHICLE'|'OPEN_NEED'|'PARCEL_CARRY',
   title (≤120), description? (≤4000),
   priceMinor?, unit?: 'HOUR'|'DAY'|'WEEK'|'SESSION'|'ITEM', depositMinor?, buyPriceMinor?,
   lat, lon, tags? (≤10 slugs), availability?: {weekday 1–7, from 'HH:mm', to 'HH:mm'}[],
-  homeVisit?: boolean }
+  homeVisit?: boolean,
+  trip?: Trip }                       // required for PARCEL_CARRY, refused otherwise
+Trip = { travelDate, fromLabel (≤80), toLabel (≤80),
+  mode: 'FLIGHT'|'TRAIN'|'BUS'|'CAR'|'TWO_WHEELER'|'OTHER',
+  flightNo (null to a guest), spareGrams (1–50000) }
 ListingResponse = { id, kind, title, description, priceMinor, unit, depositMinor, buyPriceMinor,
   currency, lat, lon, status, tags, photos, availability, owner: OwnerDto, distanceKm, mine,
-  homeVisit, ratingAvg, ratingCount }
+  homeVisit, ratingAvg, ratingCount, trip: Trip|null }   // ListingCard carries trip too
 OwnerDto = { id, displayName, photoUrl, areaLabel, idChecked, professional, trade }
 ```
 
@@ -257,7 +277,8 @@ max 50. Radius defaults to the member's radius, or 5 km for a guest.
 
 | Method | Path | Used by |
 | --- | --- | --- |
-| GET | `/internal/listings/{id}` → `ListingSnapshot {id, ownerId, kind, title, priceMinor, unit, depositMinor, buyPriceMinor, currency, status}` | booking `ListingClient` |
+| GET | `/internal/listings/{id}` → `ListingSnapshot {id, ownerId, kind, title, priceMinor, unit, depositMinor, buyPriceMinor, currency, status, trip}` | booking `ListingClient` |
+| GET | `/internal/listings/members/{userId}/id-checked` → `boolean` | booking `ListingClient` |
 | GET | `/internal/listings/{id}/free?from&to` → `boolean` | booking `ListingClient` |
 
 ## 6. search-service
@@ -294,12 +315,15 @@ POST /api/search
 | --- | --- | --- | --- |
 | POST | `/api/requests/quote` | member | `{listingId, startDate, units 1–365}` → `Breakdown` |
 | POST | `/api/requests` | member | `{listingId, startDate (future), units, message? ≤500}` → **201** `RequestResponse` |
+| POST | `/api/requests/parcels/quote` | member | `{listingId, weightGrams 1–50000}` → `Breakdown` (`units` = started half kilos; checks room) |
+| POST | `/api/requests/parcels` | member | `CreateParcelRequest` → **201** `RequestResponse` |
 | GET | `/api/requests?direction=in\|out` | member | → `RequestResponse[]` (`in` = I am the owner; default `out`) |
 | GET | `/api/requests/{id}` | party | → `RequestResponse` (with `history`) |
-| POST | `/api/requests/{id}/accept` | owner | → `RequestResponse` (re-checks `dates_taken`) |
+| POST | `/api/requests/{id}/accept` | owner | → `RequestResponse` (re-checks `dates_taken`, or `over_capacity` for a parcel) |
 | POST | `/api/requests/{id}/decline` | owner | `{reason?}` → `RequestResponse` |
-| POST | `/api/requests/{id}/start` | party | → `RequestResponse` (→ IN_PROGRESS, "handed over") |
-| POST | `/api/requests/{id}/complete` | party | → `RequestResponse` |
+| POST | `/api/requests/{id}/start` | party | → `RequestResponse` (→ IN_PROGRESS, "handed over"). A parcel: the traveller only |
+| POST | `/api/requests/{id}/delivery-code` | party | Parcels. Traveller: marks it delivered and gives the sender a code. Sender: replaces the code. → `RequestResponse` |
+| POST | `/api/requests/{id}/complete` | party; a parcel: traveller | `{code}` for a parcel, otherwise no body → `RequestResponse` |
 | POST | `/api/requests/{id}/cancel` | party | → `RequestResponse` |
 | GET | `/api/threads/{requestId}` | party | → `MessageDto[]` |
 | POST | `/api/threads/{requestId}` | party | `{body ≤2000}` → `MessageDto` (then pushed over STOMP) |
@@ -310,7 +334,14 @@ Breakdown = { rateMinor, unit, units, amountMinor, depositMinor, feeMinor, feeLa
   totalMinor, currency, settlementNote }
 RequestResponse = { id, listingId, listingTitle, requesterId, ownerId, startDate, endDate, units,
   unit, message, status, breakdown: Breakdown, createdAt, expiresAt, unreadCount, iAmOwner,
-  history: {from, to, actorId, reason, at}[] }
+  history: {from, to, actorId, reason, at}[], parcel: Parcel|null }
+CreateParcelRequest = { listingId, purpose: 'PARCEL'|'EXCESS_LUGGAGE', contents (≤300), weightGrams,
+  declaredValueMinor, wrappedPhotoKey (from presign), nothingProhibited: true,
+  flightNo (EXCESS_LUGGAGE), receiverName + receiverPhone (PARCEL), message? }
+Parcel = { purpose, contents, weightGrams, declaredValueMinor, wrappedPhotoUrl, fromLabel, toLabel,
+  mode, flightNo, receiverName, receiverPhone, declaredAt,
+  deliveryClaimedAt, deliveryCode (sender only), deliveryCodeLocked }   // receiver null to the traveller
+                                                              // outside ACCEPTED and IN_PROGRESS
 ```
 
 **Clients render `breakdown` as sent. They never add, multiply or apply a fee.**

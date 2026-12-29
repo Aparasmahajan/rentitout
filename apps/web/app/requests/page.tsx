@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useRequireAuth } from '@/lib/auth';
-import { STATUS_TONE, day, money, when } from '@/lib/format';
+import { STATUS_TONE, day, money, unitCount, when } from '@/lib/format';
 
 export default function RequestsPage() {
   const { loading } = useRequireAuth();
@@ -53,8 +53,7 @@ export default function RequestsPage() {
             </div>
             <div className="between">
               <span className="muted">
-                {day(request.startDate)} · {request.units} {request.unit.toLowerCase()}
-                {request.units > 1 ? 's' : ''}
+                {day(request.startDate)} · {unitCount(request.units, request.unit)}
               </span>
               <span className="price">{money(request.breakdown.totalMinor, request.breakdown.currency)}</span>
             </div>

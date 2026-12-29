@@ -152,6 +152,9 @@ public class BookingRequest {
         return requesterId.equals(userId) || ownerId.equals(userId);
     }
 
+    /** HALF_KG is a unit only a trip is sold in, so it says "there is a parcel row" without a lookup. */
+    public boolean isParcel() { return "HALF_KG".equals(unit); }
+
     public UUID counterpartOf(UUID userId) {
         return requesterId.equals(userId) ? ownerId : requesterId;
     }

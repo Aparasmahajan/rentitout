@@ -211,6 +211,9 @@ services:
       DB_NAME: radius_booking
       PAYMENT_SERVICE_URL: http://payment-service:8085
       LISTING_SERVICE_URL: http://listing-service:8082
+      # Only to build the URL of a parcel photo. Booking never talks to MinIO.
+      S3_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT:-9000}
+      S3_BUCKET: radius-photos
 
   payment-service:
     <<: *service-base

@@ -15,6 +15,8 @@ misleading behaviour. **Low** = polish, consistency or debt.
 | # | Sev | Issue | Where | Status |
 | --- | --- | --- | --- | --- |
 | S2 | **High** | **ID evidence is publicly downloadable and never purged.** Evidence is uploaded with the listing photo presign (`listings/<ownerId>/…`) into `radius-photos`, which Compose marks `mc anonymous set download`. `purge_after` is recorded, but no job deletes objects. The root README's "restricted prefix" claim is not true today | `apps/web/app/me/verification/page.tsx:36`, `PhotoService.java:36`, `infra/docker-compose.yml:126` | ✔ verified |
+| S16 | Medium | **Photos of wrapped parcels sit in the same publicly readable bucket** as S2. The API shows the URL only to the two people on the request, but the object itself has no access check. Fix together with S2 | `ParcelSheet.tsx`, `PhotoUrls.java`, `infra/docker-compose.yml` | known |
+| S17 | Low | The server checks that a parcel photo key belongs to the sender and has the right shape, not that the object was uploaded. A hand-made request can therefore point at nothing, which the traveller sees as a broken picture | `Parcel.requireOwnUpload` | known |
 | S4 | **High** | **Payment webhook is unauthenticated and unreachable.** No signature check (by design for the sandbox), and `/api/webhooks/**` is not public at the gateway, so a real provider would get 401 | `PaymentController`, `AuthenticationFilter` | ✔ verified (gateway list) |
 | S6 | Medium | `Payment.moveTo` accepts any target state (no transition map, unlike booking and report) | `payment-service/.../domain/Payment.java` | reported |
 | S7 | Medium | `attachPhoto` does not check that the object key belongs to the caller (any key in the bucket can be attached) | `ListingService.attachPhoto` | reported |

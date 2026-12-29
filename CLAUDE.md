@@ -27,7 +27,7 @@ services/              Java 21 · Spring Boot 3.3 · Maven multi-module (parent:
   common/              Shared auto-config: JWT, outbox, idempotency, ApiException, Geo, Cursor
   api-gateway/   :8080 Routing, JWT at the edge, Redis rate limits, CORS
   user-service/  :8081 Accounts, phone OTP, refresh tokens, profiles, tags, ID/pro verification
-  listing-service/:8082 Listings (7 kinds), photos, availability, nearby feed, comments/ratings/reports
+  listing-service/:8082 Listings (8 kinds), photos, availability, nearby feed, comments/ratings/reports
   search-service/:8083 CQRS read model fed by Kafka; sentence parser; map
   booking-service/:8084 Request state machine, price breakdown, STOMP chat
   payment-service/:8085 Fee config, payments, deposit holds, payouts (gateway is a sandbox)

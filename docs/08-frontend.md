@@ -60,6 +60,10 @@ retries; `refetchOnWindowFocus: false`.
 | --- | --- |
 | `ListingTile` | Signature photo tile: image or deterministic gradient wash, scrim, kind, distance, price, badges. Sizes `lead`, `tall`, `wide` |
 | `BookingSheet` | Modal: date (from tomorrow), units, message, blocked ranges, **server quote**, send |
+| `ParcelSheet` | The parcel counterpart: weight, declared contents and value, **photo of it wrapped**, receiver or flight number, server quote |
+| `ParcelCard` | What was declared, on the request page, the same for both sides |
+| `ParcelDelivery` | The end of a delivery: the sender's code, and where the traveller enters it |
+| `FlightFinder` | On the feed under Parcels: travellers with room on your flight |
 | `CommentThread` | One-level Q&A; edit and delete per server-provided `canEdit`/`canDelete`; report |
 | `Ratings` | Average, histogram, "verified booking" badge, rate / change / remove |
 | `ReportControl` | Quiet "Report" link → reason + detail sheet |
@@ -157,6 +161,7 @@ components/ListingCardView.tsx
 | Listing detail | ✅ full | 🟡 basic: no badges, availability, ratings, comments or report |
 | Create listing | ✅ 3 steps, all units, home visit | 🟡 one page, 3 units, no home visit |
 | Booking + quote | ✅ date picker, clash check | 🟡 typed date, no clash check |
+| Parcels and excess luggage | ✅ | ✅ typed dates, photo from the library only |
 | Request actions | ✅ incl. requester cancel | 🟡 no cancel |
 | Chat | ✅ | ✅ |
 | Comments / ratings / reports | ✅ | ❌ |

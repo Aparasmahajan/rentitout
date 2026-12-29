@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { KIND_LABEL, distance, money, rate } from '@/lib/format';
-import type { ListingKind, Owner } from '@/lib/types';
+import { KIND_LABEL, day, distance, kilos, money, rate } from '@/lib/format';
+import type { ListingKind, Owner, Trip } from '@/lib/types';
 
 /**
  * The signature element of this design: a photo tile with the words laid over
@@ -24,6 +24,7 @@ export interface TileListing {
   owner?: Pick<Owner, 'displayName' | 'idChecked' | 'professional'> | null;
   status?: string;
   homeVisit?: boolean;
+  trip?: Trip | null;
 }
 
 /** Same title always gets the same wash, so the page is stable across reloads. */
@@ -71,6 +72,13 @@ export function ListingTile({
         </span>
 
         {size === 'wide' ? <h3>{listing.title}</h3> : <h2>{listing.title}</h2>}
+
+        {listing.trip && (
+          <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.8)' }}>
+            {listing.trip.fromLabel} → {listing.trip.toLabel} · {day(listing.trip.travelDate)} · up to{' '}
+            {kilos(listing.trip.spareGrams)}
+          </span>
+        )}
 
         <span className="row" style={{ gap: 'var(--s2)', flexWrap: 'wrap' }}>
           <span className="price" style={{ color: '#fff' }}>

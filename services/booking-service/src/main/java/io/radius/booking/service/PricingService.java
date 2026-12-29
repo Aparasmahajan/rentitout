@@ -15,6 +15,9 @@ import java.time.LocalDate;
 @Service
 public class PricingService {
 
+    /** The one booking where paying at the handover would be paying before the job is done. */
+    static final String PARCEL_NOTE = "The traveller is paid once it is delivered and the sender's code matches";
+
     private final FeeClient fees;
 
     public PricingService(FeeClient fees) {
@@ -29,7 +32,9 @@ public class PricingService {
         FeeClient.FeeQuote fee = fees.quote(listing.kind(), amount);
         long total = amount + listing.depositMinor() + fee.feeMinor();
 
-        String note = fee.feeMinor() == 0
+        String note = listing.carriesParcels()
+                ? PARCEL_NOTE
+                : fee.feeMinor() == 0
                 ? "Settled between you at handover"
                 : "Paid in the app when the owner accepts";
 

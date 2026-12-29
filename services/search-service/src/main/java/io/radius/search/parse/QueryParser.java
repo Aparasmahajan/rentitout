@@ -77,14 +77,16 @@ public class QueryParser {
             Map.entry("party-tent", List.of("party tent", "gazebo", "marquee", "pavilion")),
             Map.entry("sewing-machine", List.of("sewing", "machine", "overlocker", "hemming")));
 
-    /** Words that point at one of the seven kinds. */
+    /** Words that point at one of the eight kinds. */
     private static final Map<String, List<String>> KIND_WORDS = Map.of(
             "RENT_ITEM", List.of("rent", "renting", "borrow", "hire an item", "lend"),
             "SELL_ITEM", List.of("buy", "sell", "selling", "second hand", "used"),
             "SKILL_FOR_HIRE", List.of("hire", "someone who", "professional", "pro", "freelance"),
             "TEACHING", List.of("teach", "teaches", "lesson", "lessons", "learn", "class", "course"),
             "SPACE_OR_VEHICLE", List.of("space", "parking", "garage", "van", "car", "storage"),
-            "OPEN_NEED", List.of("wanted", "does anyone", "anyone have"));
+            "OPEN_NEED", List.of("wanted", "does anyone", "anyone have"),
+            // Not a bare "luggage": "luggage box" is somebody looking for a roof box.
+            "PARCEL_CARRY", List.of("parcel", "parcels", "courier", "baggage", "excess luggage", "extra luggage"));
 
     public Parsed parse(String sentence) {
         if (sentence == null || sentence.isBlank()) {

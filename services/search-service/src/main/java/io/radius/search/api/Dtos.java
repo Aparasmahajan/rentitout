@@ -17,7 +17,7 @@ public final class Dtos {
     public record SearchRequest(
             @Size(max = 200) String q,
             @Size(max = 80) String keyword,
-            @Size(max = 5) List<@Pattern(regexp = "RENT_ITEM|SELL_ITEM|TRADE_SERVICE|SKILL_FOR_HIRE|TEACHING|SPACE_OR_VEHICLE|OPEN_NEED") String> kinds,
+            @Size(max = 5) List<@Pattern(regexp = "RENT_ITEM|SELL_ITEM|TRADE_SERVICE|SKILL_FOR_HIRE|TEACHING|SPACE_OR_VEHICLE|OPEN_NEED|PARCEL_CARRY") String> kinds,
             @Size(max = 10) List<String> tags,
             @Min(1) @Max(50) Integer radiusKm,
             LocalDate availableOn,

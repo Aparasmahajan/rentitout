@@ -50,6 +50,10 @@ public class Payment {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    /** When the request it pays for was completed. Nothing is paid out before that. */
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     protected Payment() {}
 
     public Payment(UUID requestId, UUID payerId, UUID payeeId, long amountMinor, long feeMinor,
@@ -76,6 +80,12 @@ public class Payment {
     public String getCurrency() { return currency; }
     public String getState() { return state; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getCompletedAt() { return completedAt; }
+
+    /** Events are redelivered; the first completion is the one that counts. */
+    public void complete(Instant at) {
+        if (completedAt == null) this.completedAt = at;
+    }
 
     public void moveTo(State target) {
         this.state = target.name();

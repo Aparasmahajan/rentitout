@@ -15,10 +15,10 @@ tables.**
 | Database | Owner service | Extensions | Migrations |
 | --- | --- | --- | --- |
 | `radius_user` | user-service | postgis, pg_trgm | V1 init · V2 tag vocabulary · V3 verification & professionals · `R__dev_members` (dev profile only) |
-| `radius_listing` | listing-service | postgis, pg_trgm | V1 init · V2 home visit & professionals · V3 currency INR · V4 comments, ratings, reports |
-| `radius_search` | search-service | postgis, pg_trgm | V1 init · V2 currency INR |
-| `radius_booking` | booking-service | postgis (unused) | V1 init · V2 currency INR |
-| `radius_payment` | payment-service | — | V1 init · V2 currency INR |
+| `radius_listing` | listing-service | postgis, pg_trgm | V1 init · V2 home visit & professionals · V3 currency INR · V4 comments, ratings, reports · V5 parcel trips |
+| `radius_search` | search-service | postgis, pg_trgm | V1 init · V2 currency INR · V3 trip words |
+| `radius_booking` | booking-service | postgis (unused) | V1 init · V2 currency INR · V3 parcels |
+| `radius_payment` | payment-service | — | V1 init · V2 currency INR · V3 payable on completion |
 | `radius_notification` | notification-service | — | V1 init |
 
 ## 2. Conventions every table follows
@@ -108,6 +108,7 @@ Notable indexes and constraints:
 erDiagram
     listing ||--o{ listing_photo : listing_id
     listing ||--o{ listing_tag : listing_id
+    listing ||--o| listing_trip : "listing_id (PARCEL_CARRY only)"
     listing ||--o{ availability_rule : listing_id
     listing ||--o{ availability_block : listing_id
     listing ||--o{ listing_comment : listing_id
@@ -119,10 +120,10 @@ erDiagram
 
     listing { uuid id PK
       uuid owner_id "logical → app_user"
-      text kind "7 kinds"
+      text kind "8 kinds"
       text title
       bigint price_minor
-      text unit "HOUR|DAY|WEEK|SESSION|ITEM"
+      text unit "HOUR|DAY|WEEK|SESSION|ITEM|HALF_KG"
       bigint deposit_minor "default 0"
       bigint buy_price_minor
       text currency "INR"
@@ -137,6 +138,13 @@ erDiagram
       text object_key
       text url
       int sort_order }
+    listing_trip { uuid listing_id PK
+      date travel_date
+      text from_label
+      text to_label
+      text mode
+      text flight_no "set only on FLIGHT"
+      int spare_grams "> 0" }
     listing_tag { uuid listing_id PK
       text slug PK "logical → tag.slug" }
     availability_rule { uuid id PK
@@ -182,6 +190,8 @@ erDiagram
 Notable indexes and constraints:
 
 - `listing_price_present`: `kind = 'OPEN_NEED' OR price_minor IS NOT NULL OR buy_price_minor IS NOT NULL`.
+- `listing_trip_flight_no`: a flight number is present exactly when `mode = 'FLIGHT'`.
+  `listing_trip_flight_idx (flight_no, travel_date)` serves "who is on my flight".
 - `listing_point_gix` GiST, `listing_live_idx (kind, created_at DESC) WHERE status='LIVE'`,
   `listing_home_visit_idx WHERE status='LIVE'`.
 - `availability_block_request_uidx`: **unique** `(request_id) WHERE request_id IS NOT NULL`,
@@ -214,6 +224,8 @@ topics still hold every event (default retention, single node). See [11](11-conf
 erDiagram
     booking_request ||--o{ request_transition : request_id
     booking_request ||--o{ message : request_id
+    parcel ||--o| parcel_delivery : "request_id"
+    booking_request ||--o| parcel : "request_id (unit HALF_KG only)"
     booking_request { uuid id PK
       uuid listing_id "logical"
       text listing_title "snapshot"
@@ -230,6 +242,20 @@ erDiagram
       bigint total_minor
       text status "SENT..EXPIRED"
       timestamptz expires_at "SENT + 48 h" }
+    parcel { uuid request_id PK
+      text purpose "PARCEL|EXCESS_LUGGAGE"
+      text contents "declared"
+      int weight_grams
+      bigint declared_value_minor
+      text wrapped_photo_key "NOT NULL is the rule"
+      text flight_no "required for EXCESS_LUGGAGE"
+      text receiver_name "required for PARCEL"
+      text receiver_phone
+      timestamptz declared_at }
+    parcel_delivery { uuid request_id PK
+      text code "shown to the sender only"
+      timestamptz claimed_at "traveller said delivered"
+      int attempts "max 5 per code" }
     request_transition { uuid id PK
       text from_status
       text to_status

@@ -44,6 +44,19 @@ public class RequestController {
         return requests.create(me.id(), req);
     }
 
+    @PostMapping("/api/requests/parcels/quote")
+    @Operation(summary = "Price a parcel by weight, and check there is still room on the trip")
+    public Dtos.Breakdown quoteParcel(@Valid @RequestBody Dtos.ParcelQuoteRequest req) {
+        return requests.quoteParcel(req);
+    }
+
+    @PostMapping("/api/requests/parcels")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Ask a traveller to carry a parcel or excess luggage, declared and photographed")
+    public Dtos.RequestResponse createParcel(AuthUser me, @Valid @RequestBody Dtos.CreateParcelRequest req) {
+        return requests.createParcel(me.id(), req);
+    }
+
     @GetMapping("/api/requests")
     @Operation(summary = "Incoming (direction=in) or outgoing (direction=out) requests")
     public List<Dtos.RequestResponse> list(AuthUser me,
@@ -74,9 +87,17 @@ public class RequestController {
         return requests.start(id, me.id());
     }
 
+    @PostMapping("/api/requests/{id}/delivery-code")
+    @Operation(summary = "Traveller: say the parcel is delivered, which sends the sender a code. Sender: replace the code")
+    public Dtos.RequestResponse deliveryCode(AuthUser me, @PathVariable UUID id) {
+        return requests.deliveryCode(id, me.id());
+    }
+
     @PostMapping("/api/requests/{id}/complete")
-    public Dtos.RequestResponse complete(AuthUser me, @PathVariable UUID id) {
-        return requests.complete(id, me.id());
+    @Operation(summary = "Finish. A parcel needs the code its sender was given")
+    public Dtos.RequestResponse complete(AuthUser me, @PathVariable UUID id,
+                                         @Valid @RequestBody(required = false) Dtos.CompleteRequest body) {
+        return requests.complete(id, me.id(), body == null ? null : body.code());
     }
 
     @PostMapping("/api/requests/{id}/cancel")

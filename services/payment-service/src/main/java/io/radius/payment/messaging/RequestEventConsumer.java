@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Acceptance opens the payment and authorises the deposit; completion releases
- * it. Both handlers are idempotent through unique constraints in the database
+ * the deposit and makes the payment payable. Both handlers are idempotent through unique constraints in the database
  * rather than a cache — this is money.
  */
 @Component
@@ -42,6 +42,7 @@ public class RequestEventConsumer {
             }
             case "RequestCompleted" -> {
                 var e = mapper.readValue(payload, RadiusEvents.RequestCompleted.class);
+                payments.markPayable(e.requestId(), e.at());
                 payments.releaseDeposit(e.requestId());
             }
             case "RequestCancelled" -> {

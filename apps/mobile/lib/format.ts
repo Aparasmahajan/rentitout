@@ -1,4 +1,4 @@
-import type { ListingKind, RequestStatus, Unit } from './types';
+import type { ListingKind, RequestStatus, TripMode, Unit } from './types';
 
 /**
  * Money arrives as integer minor units (paise) and is only ever divided for display.
@@ -19,6 +19,7 @@ export function rate(minor: number | null, unit: Unit | string | null, currency 
     WEEK: '/week',
     SESSION: '/session',
     ITEM: '',
+    HALF_KG: '/½ kg',
   };
   return `${money(minor, currency)}${unit ? (per[unit] ?? '') : ''}`;
 }
@@ -36,10 +37,12 @@ export const KIND_LABEL: Record<ListingKind, string> = {
   TEACHING: 'Teaching',
   SPACE_OR_VEHICLE: 'Space',
   OPEN_NEED: 'Wanted',
+  PARCEL_CARRY: 'Parcels',
 };
 
 export const KINDS = Object.keys(KIND_LABEL) as ListingKind[];
 
+/** What a lister may pick. HALF_KG is missing on purpose: the server sets it on a trip. */
 export const UNITS: Unit[] = ['HOUR', 'DAY', 'WEEK', 'SESSION', 'ITEM'];
 
 export const STATUS_TONE: Record<RequestStatus, 'live' | 'paused' | 'warn'> = {
@@ -51,6 +54,41 @@ export const STATUS_TONE: Record<RequestStatus, 'live' | 'paused' | 'warn'> = {
   CANCELLED: 'warn',
   EXPIRED: 'warn',
 };
+
+/** "3 days", but "3 × ½ kg": a weight does not take a plural. */
+export function unitCount(units: number, unit: string): string {
+  if (unit === 'HALF_KG') return `${units} × ½ kg`;
+  return `${units} ${unit.toLowerCase()}${units > 1 ? 's' : ''}`;
+}
+
+/** A weight for reading: 500 is "0.5 kg". */
+export function kilos(grams: number): string {
+  return `${grams / 1000} kg`;
+}
+
+/** What someone typed as kilos, in grams. Null when it is not a weight. */
+export function toGrams(kg: string): number | null {
+  const grams = Math.round(Number(kg.replace(',', '.')) * 1000);
+  return kg.trim() !== '' && Number.isFinite(grams) && grams > 0 ? grams : null;
+}
+
+export const MODE_LABEL: Record<TripMode, string> = {
+  FLIGHT: 'Flight',
+  TRAIN: 'Train',
+  BUS: 'Bus',
+  CAR: 'Car',
+  TWO_WHEELER: 'Two-wheeler',
+  OTHER: 'Other',
+};
+
+export const MODES = Object.keys(MODE_LABEL) as TripMode[];
+
+/** Today where the member is. toISOString would still say yesterday in India until 05:30. */
+export function today(): string {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
 
 export function when(iso: string): string {
   const date = new Date(iso);

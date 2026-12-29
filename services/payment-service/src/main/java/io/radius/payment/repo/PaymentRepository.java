@@ -15,5 +15,5 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     List<Payment> findByPayeeIdOrderByCreatedAtDesc(UUID payeeId);
 
-    List<Payment> findByPayeeIdAndState(UUID payeeId, String state);
+    List<Payment> findByPayeeIdAndStateAndCompletedAtIsNotNull(UUID payeeId, String state);
 }

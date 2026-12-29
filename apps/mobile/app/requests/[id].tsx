@@ -11,9 +11,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ParcelCard } from '@/components/ParcelCard';
+import { ParcelDelivery } from '@/components/ParcelDelivery';
 import { ApiError, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { day, money, when } from '@/lib/format';
+import { day, money, unitCount, when } from '@/lib/format';
 import { space } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 import { useThread } from '@/lib/useThread';
@@ -28,7 +30,13 @@ export default function RequestScreen() {
   const { messages, live, send } = useThread(id);
   const [draft, setDraft] = useState('');
 
-  const request = useQuery({ queryKey: ['request', id], queryFn: () => api.requests.get(id) });
+  const request = useQuery({
+    queryKey: ['request', id],
+    queryFn: () => api.requests.get(id),
+    // The delivery code appears because of something the other person did.
+    refetchInterval: (query) =>
+      query.state.data?.parcel && query.state.data.status === 'IN_PROGRESS' ? 10_000 : false,
+  });
 
   const act = useMutation({
     mutationFn: (action: Action) => api.requests[action](id),
@@ -54,6 +62,18 @@ export default function RequestScreen() {
 
   const r = request.data;
   const b = r.breakdown;
+  const parcel = r.parcel;
+  const role = parcel
+    ? r.iAmOwner ? 'you are carrying' : 'you are sending'
+    : r.iAmOwner ? 'you are lending' : 'you are borrowing';
+  // As on web: only the traveller says they have a parcel, and they can back
+  // out up to that moment.
+  const canStart = r.status === 'ACCEPTED' && (!parcel || r.iAmOwner);
+  // A parcel is finished with a code instead: see ParcelDelivery.
+  const canComplete = !parcel && (r.status === 'IN_PROGRESS' || r.status === 'ACCEPTED');
+  const canCancel =
+    (!r.iAmOwner && (r.status === 'SENT' || r.status === 'ACCEPTED')) ||
+    (Boolean(parcel) && r.iAmOwner && r.status === 'ACCEPTED');
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
@@ -67,9 +87,10 @@ export default function RequestScreen() {
 
         <Text style={s.muted}>
           {day(r.startDate)}
-          {r.endDate !== r.startDate ? ` → ${day(r.endDate)}` : ''} · {r.units} {r.unit.toLowerCase()}
-          {r.units > 1 ? 's' : ''} · {r.iAmOwner ? 'you are lending' : 'you are borrowing'}
+          {r.endDate !== r.startDate ? ` → ${day(r.endDate)}` : ''} · {unitCount(r.units, r.unit)} · {role}
         </Text>
+
+        {parcel ? <ParcelCard parcel={parcel} currency={b.currency} /> : null}
 
         <View style={[s.card, s.cardBody]}>
           <View style={s.between}>
@@ -78,10 +99,12 @@ export default function RequestScreen() {
             </Text>
             <Text style={s.body}>{money(b.amountMinor, b.currency)}</Text>
           </View>
-          <View style={s.between}>
-            <Text style={s.muted}>Refundable deposit</Text>
-            <Text style={s.body}>{money(b.depositMinor, b.currency)}</Text>
-          </View>
+          {!parcel ? (
+            <View style={s.between}>
+              <Text style={s.muted}>Refundable deposit</Text>
+              <Text style={s.body}>{money(b.depositMinor, b.currency)}</Text>
+            </View>
+          ) : null}
           <View style={s.between}>
             <Text style={s.muted}>{b.feeLabel}</Text>
             <Text style={s.body}>{money(b.feeMinor, b.currency)}</Text>
@@ -99,6 +122,25 @@ export default function RequestScreen() {
           </View>
         ) : null}
 
+        {parcel && r.iAmOwner && r.status === 'ACCEPTED' ? (
+          <View style={s.notice}>
+            <Text style={s.body}>
+              Check it against the photo before you take it, and ask to see inside if you want to.
+              {parcel.mode === 'FLIGHT'
+                ? ' Airport security will ask whether you packed your own bag: say that you are carrying this for someone.'
+                : ''}{' '}
+              If anything is off, cancel instead.
+            </Text>
+          </View>
+        ) : null}
+        {parcel && !r.iAmOwner && r.status === 'ACCEPTED' ? (
+          <Text style={s.muted}>They confirm here once they have it and it matches your photo.</Text>
+        ) : null}
+
+        {parcel && r.status === 'IN_PROGRESS' ? (
+          <ParcelDelivery requestId={r.id} parcel={parcel} carrying={r.iAmOwner} />
+        ) : null}
+
         <View style={s.row}>
           {r.iAmOwner && r.status === 'SENT' ? (
             <>
@@ -114,12 +156,12 @@ export default function RequestScreen() {
               </Pressable>
             </>
           ) : null}
-          {r.status === 'ACCEPTED' ? (
+          {canStart ? (
             <Pressable style={[s.btn, s.grow, busy && s.disabled]} disabled={busy} onPress={() => act.mutate('start')}>
-              <Text style={s.btnText}>Handed over</Text>
+              <Text style={s.btnText}>{parcel ? 'I have it, and it matches' : 'Handed over'}</Text>
             </Pressable>
           ) : null}
-          {r.status === 'IN_PROGRESS' || r.status === 'ACCEPTED' ? (
+          {canComplete ? (
             <Pressable
               style={[s.btn, s.btnGhost, s.grow, busy && s.disabled]}
               disabled={busy}
@@ -131,7 +173,7 @@ export default function RequestScreen() {
         </View>
 
         {/* The requester can back out until the thing is handed over, as on web. */}
-        {!r.iAmOwner && (r.status === 'SENT' || r.status === 'ACCEPTED') ? (
+        {canCancel ? (
           <Pressable style={[s.btn, s.btnGhost, busy && s.disabled]} disabled={busy} onPress={() => act.mutate('cancel')}>
             <Text style={s.btnTextDanger}>Cancel request</Text>
           </Pressable>

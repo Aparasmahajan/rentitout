@@ -120,6 +120,17 @@ public class PaymentService {
         }
     }
 
+    /**
+     * The job is done, so the owner has earned it. For a parcel this only
+     * happens once the traveller has entered the sender's code.
+     */
+    @Transactional
+    public void markPayable(UUID requestId, Instant completedAt) {
+        payments.findByRequestId(requestId).ifPresentOrElse(
+                payment -> payment.complete(completedAt),
+                () -> log.warn("request {} completed with no payment to make payable", requestId));
+    }
+
     /** On completion the deposit goes back. A claim, if any, is an admin decision. */
     @Transactional
     public void releaseDeposit(UUID requestId) {
@@ -147,14 +158,16 @@ public class PaymentService {
     }
 
     /**
-     * Rolls settled payments into one payout per owner per month. Idempotent by
+     * Rolls settled payments for completed requests into one payout per owner
+     * per month. Idempotent by
      * the (owner, period) unique index, so running it twice changes nothing.
      */
     @Transactional
     public Payout closePeriod(UUID ownerId, YearMonth period) {
         String key = period.toString();
         return payouts.findByOwnerIdAndPeriod(ownerId, key).orElseGet(() -> {
-            List<Payment> settled = payments.findByPayeeIdAndState(ownerId, Payment.State.SETTLED.name());
+            List<Payment> settled = payments.findByPayeeIdAndStateAndCompletedAtIsNotNull(
+                    ownerId, Payment.State.SETTLED.name());
             long gross = settled.stream().mapToLong(Payment::getAmountMinor).sum();
             long fees = settled.stream().mapToLong(Payment::getFeeMinor).sum();
             String currency = settled.isEmpty() ? "INR" : settled.get(0).getCurrency();

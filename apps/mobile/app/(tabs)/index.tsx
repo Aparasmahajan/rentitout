@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { FlightFinder } from '@/components/FlightFinder';
 import { ListingCardView } from '@/components/ListingCardView';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -75,6 +76,8 @@ export default function FeedScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={s.content}
           refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => feed.refetch()} />}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={kind === 'PARCEL_CARRY' ? <FlightFinder /> : null}
           renderItem={({ item }) => <ListingCardView listing={item} />}
           onEndReachedThreshold={0.4}
           onEndReached={() => feed.hasNextPage && feed.fetchNextPage()}

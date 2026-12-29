@@ -1,5 +1,6 @@
 package io.radius.listing.api;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -23,7 +24,7 @@ public final class Dtos {
             @NotNull LocalTime to) {}
 
     public record CreateListingRequest(
-            @NotBlank @Pattern(regexp = "RENT_ITEM|SELL_ITEM|TRADE_SERVICE|SKILL_FOR_HIRE|TEACHING|SPACE_OR_VEHICLE|OPEN_NEED")
+            @NotBlank @Pattern(regexp = "RENT_ITEM|SELL_ITEM|TRADE_SERVICE|SKILL_FOR_HIRE|TEACHING|SPACE_OR_VEHICLE|OPEN_NEED|PARCEL_CARRY")
             String kind,
             @NotBlank @Size(max = 120) String title,
             @Size(max = 4000) String description,
@@ -36,7 +37,22 @@ public final class Dtos {
             @Size(max = 10) List<@NotBlank String> tags,
             List<AvailabilityRuleDto> availability,
             /** True when doing this job means entering the customer's home. */
-            Boolean homeVisit) {}
+            Boolean homeVisit,
+            /** Required for PARCEL_CARRY, refused for everything else. */
+            @Valid TripRequest trip) {}
+
+    /** A journey with room in the bag. {@code spareGrams} is what the traveller is willing to carry in total. */
+    public record TripRequest(
+            @NotNull LocalDate travelDate,
+            @NotBlank @Size(max = 80) String fromLabel,
+            @NotBlank @Size(max = 80) String toLabel,
+            @NotBlank @Pattern(regexp = "FLIGHT|TRAIN|BUS|CAR|TWO_WHEELER|OTHER") String mode,
+            @Size(max = 12) String flightNo,
+            @Min(1) @Max(50_000) int spareGrams) {}
+
+    /** {@code flightNo} is null for a guest: a name, a date and a flight is more than a stranger needs. */
+    public record TripDto(LocalDate travelDate, String fromLabel, String toLabel, String mode,
+                          String flightNo, int spareGrams) {}
 
     public record UpdateListingRequest(
             @Size(max = 120) String title,
@@ -63,13 +79,15 @@ public final class Dtos {
                                   List<AvailabilityRuleDto> availability, OwnerDto owner,
                                   Double distanceKm, boolean mine, boolean homeVisit,
                                   /** Null until somebody rates — not zero, which would read as a rating of zero. */
-                                  java.math.BigDecimal ratingAvg, int ratingCount) {}
+                                  java.math.BigDecimal ratingAvg, int ratingCount,
+                                  /** Only on PARCEL_CARRY. */
+                                  TripDto trip) {}
 
     /** The card shape the feed, search results and dashboards all render. */
     public record ListingCard(UUID id, String kind, String title, Long priceMinor, String unit,
                               Long buyPriceMinor, String currency, String photoUrl, double lat, double lon,
                               double distanceKm, OwnerDto owner, String status, boolean homeVisit,
-                              java.math.BigDecimal ratingAvg, int ratingCount) {}
+                              java.math.BigDecimal ratingAvg, int ratingCount, TripDto trip) {}
 
     public record FeedPage(List<ListingCard> items, String nextCursor, int radiusKm) {}
 

@@ -8,6 +8,7 @@ import io.radius.listing.service.PhotoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,7 +39,7 @@ public class ListingController {
 
     @PostMapping("/api/listings")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Publish a listing of any of the seven kinds")
+    @Operation(summary = "Publish a listing of any of the eight kinds")
     public Dtos.ListingResponse create(AuthUser me, @Valid @RequestBody Dtos.CreateListingRequest req) {
         return listings.create(me.id(), req);
     }
@@ -53,6 +55,13 @@ public class ListingController {
     @Operation(summary = "The caller's own listings, live and paused")
     public List<Dtos.ListingCard> mine(AuthUser me) {
         return listings.mine(me.id());
+    }
+
+    @GetMapping("/api/listings/on-flight")
+    @Operation(summary = "Travellers with room on the caller's own flight, wherever they posted from")
+    public List<Dtos.ListingCard> onFlight(AuthUser me, @RequestParam String flightNo,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return listings.onFlight(me.id(), flightNo, date);
     }
 
     @GetMapping("/api/listings/{id}")

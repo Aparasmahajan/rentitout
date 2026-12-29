@@ -13,6 +13,7 @@ import type {
   MapResponse,
   Me,
   MyVerification,
+  NewParcel,
   ProfessionalProfile,
   PublicProfile,
   RatingSummary,
@@ -173,6 +174,9 @@ export const api = {
     },
     mine: () => get<ListingCard[]>('/api/listings/mine'),
     detail: (id: string) => get<Listing>(`/api/listings/${id}`),
+    /** Travellers with room on your own flight, wherever they posted from. */
+    onFlight: (flightNo: string, date: string) =>
+      get<ListingCard[]>(`/api/listings/on-flight?flightNo=${encodeURIComponent(flightNo)}&date=${date}`),
     create: (body: unknown) => post<Listing>('/api/listings', body),
     update: (id: string, body: unknown) => patch<Listing>(`/api/listings/${id}`, body),
     pause: (id: string) => post<Listing>(`/api/listings/${id}/pause`),
@@ -250,12 +254,20 @@ export const api = {
       post<Breakdown>('/api/requests/quote', { listingId, startDate, units }),
     create: (body: { listingId: string; startDate: string; units: number; message?: string }) =>
       post<BookingRequest>('/api/requests', body),
+    /** A parcel is priced by weight, and refused here if the trip has no room left. */
+    quoteParcel: (listingId: string, weightGrams: number) =>
+      post<Breakdown>('/api/requests/parcels/quote', { listingId, weightGrams }),
+    createParcel: (body: NewParcel) => post<BookingRequest>('/api/requests/parcels', body),
     list: (direction: 'in' | 'out') => get<BookingRequest[]>(`/api/requests?direction=${direction}`),
     get: (id: string) => get<BookingRequest>(`/api/requests/${id}`),
     accept: (id: string) => post<BookingRequest>(`/api/requests/${id}/accept`),
     decline: (id: string, reason?: string) => post<BookingRequest>(`/api/requests/${id}/decline`, { reason }),
     start: (id: string) => post<BookingRequest>(`/api/requests/${id}/start`),
-    complete: (id: string) => post<BookingRequest>(`/api/requests/${id}/complete`),
+    /** The code is only for a parcel, and only the traveller enters it. */
+    complete: (id: string, code?: string) =>
+      post<BookingRequest>(`/api/requests/${id}/complete`, code ? { code } : undefined),
+    /** Traveller: it is delivered, send the sender a code. Sender: replace the code. */
+    deliveryCode: (id: string) => post<BookingRequest>(`/api/requests/${id}/delivery-code`),
     cancel: (id: string) => post<BookingRequest>(`/api/requests/${id}/cancel`),
   },
 

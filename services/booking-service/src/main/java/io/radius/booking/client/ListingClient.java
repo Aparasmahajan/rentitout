@@ -21,7 +21,15 @@ public class ListingClient {
 
     public record ListingSnapshot(UUID id, UUID ownerId, String kind, String title, Long priceMinor,
                                   String unit, long depositMinor, Long buyPriceMinor, String currency,
-                                  String status) {}
+                                  String status, TripSnapshot trip) {
+
+        /** A trip is booked by weight, everything else by days. */
+        public boolean carriesParcels() { return trip != null; }
+    }
+
+    /** Set only on a PARCEL_CARRY listing. */
+    public record TripSnapshot(LocalDate travelDate, String fromLabel, String toLabel, String mode,
+                               String flightNo, int spareGrams) {}
 
     private final RestClient http;
 
@@ -46,6 +54,15 @@ public class ListingClient {
         } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
             throw ApiException.notFound("Listing");
         }
+    }
+
+    /** No fallback here either: when we cannot tell, nobody hands a parcel to a stranger on a guess. */
+    @CircuitBreaker(name = "listing")
+    public boolean isIdChecked(UUID userId) {
+        return Boolean.TRUE.equals(http.get()
+                .uri("/internal/listings/members/{userId}/id-checked", userId)
+                .retrieve()
+                .body(Boolean.class));
     }
 
     /** A false here is advisory — the real guard is the overlap check in this service's own table. */

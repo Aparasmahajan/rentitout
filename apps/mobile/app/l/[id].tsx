@@ -2,9 +2,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ParcelSheet } from '@/components/ParcelSheet';
 import { ApiError, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { KIND_LABEL, distance, initials, money, rate } from '@/lib/format';
+import { KIND_LABEL, MODE_LABEL, day, distance, initials, kilos, money, rate } from '@/lib/format';
 import { space, radius } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 import type { ListingKind } from '@/lib/types';
@@ -53,6 +54,23 @@ export default function ListingScreen() {
       </View>
 
       {l.depositMinor > 0 ? <Text style={s.muted}>Refundable deposit {money(l.depositMinor, l.currency)}</Text> : null}
+      {l.trip ? (
+        <View style={[s.card, s.cardBody]}>
+          <Text style={s.h3}>
+            {l.trip.fromLabel} → {l.trip.toLabel}
+          </Text>
+          <Text style={s.body}>
+            {day(l.trip.travelDate)} · {MODE_LABEL[l.trip.mode]}
+            {l.trip.flightNo ? ` ${l.trip.flightNo}` : ''} · carries up to {kilos(l.trip.spareGrams)}
+          </Text>
+          <Text style={s.muted}>
+            Everything sent is declared and photographed wrapped before it is handed over.
+            {l.trip.mode === 'FLIGHT'
+              ? ' On the same flight and over your own limit? They can take your excess luggage too.'
+              : ''}
+          </Text>
+        </View>
+      ) : null}
       {l.description ? <Text style={s.body}>{l.description}</Text> : null}
 
       {l.tags.length > 0 ? (
@@ -82,7 +100,15 @@ export default function ListingScreen() {
         // The wall goes up here and nowhere earlier: asking a neighbour needs an
         // account, reading the listing does not. Sign-in returns to this page.
         <Pressable style={s.btn} onPress={() => (signedIn ? setBooking(true) : requireSignIn(`/l/${l.id}`))}>
-          <Text style={s.btnText}>{signedIn ? 'Request this' : 'Sign in to request'}</Text>
+          <Text style={s.btnText}>
+            {l.trip
+              ? signedIn
+                ? 'Send something with them'
+                : 'Sign in to send something'
+              : signedIn
+                ? 'Request this'
+                : 'Sign in to request'}
+          </Text>
         </Pressable>
       ) : (
         <Text style={s.muted}>
@@ -91,7 +117,11 @@ export default function ListingScreen() {
       )}
 
       <Modal visible={booking} animationType="slide" transparent onRequestClose={() => setBooking(false)}>
-        <BookingSheet listing={l} onClose={() => setBooking(false)} />
+        {l.trip ? (
+          <ParcelSheet listingId={l.id} trip={l.trip} onClose={() => setBooking(false)} />
+        ) : (
+          <BookingSheet listing={l} onClose={() => setBooking(false)} />
+        )}
       </Modal>
     </ScrollView>
   );

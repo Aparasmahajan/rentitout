@@ -12,20 +12,23 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * One row for all seven kinds. A ladder to rent, a printer to sell, an
+ * One row for all eight kinds. A ladder to rent, a printer to sell, an
  * electrician for hire and an open need are the same shape with different
- * fields filled in — splitting them into seven tables buys nothing and costs
- * every query a union.
+ * fields filled in — splitting them into eight tables buys nothing and costs
+ * every query a union. A trip (PARCEL_CARRY) keeps its date, route and weight
+ * limit beside this row, in {@link ListingTrip}.
  */
 @Entity
 @Table(name = "listing")
 public class Listing {
 
     public enum Kind {
-        RENT_ITEM, SELL_ITEM, TRADE_SERVICE, SKILL_FOR_HIRE, TEACHING, SPACE_OR_VEHICLE, OPEN_NEED
+        RENT_ITEM, SELL_ITEM, TRADE_SERVICE, SKILL_FOR_HIRE, TEACHING, SPACE_OR_VEHICLE, OPEN_NEED,
+        PARCEL_CARRY
     }
 
-    public enum Unit { HOUR, DAY, WEEK, SESSION, ITEM }
+    /** HALF_KG belongs to PARCEL_CARRY alone and is set by the server, never picked. */
+    public enum Unit { HOUR, DAY, WEEK, SESSION, ITEM, HALF_KG }
 
     public enum Status { LIVE, PAUSED, UNLISTED }
 
@@ -119,6 +122,7 @@ public class Listing {
     public BigDecimal getRatingAvg() { return ratingAvg; }
     public int getRatingCount() { return ratingCount; }
 
+    public boolean isTrip() { return Kind.PARCEL_CARRY.name().equals(kind); }
     public boolean isLive() { return Status.LIVE.name().equals(status); }
     public boolean isOwnedBy(UUID userId) { return ownerId.equals(userId); }
 

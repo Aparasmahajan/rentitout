@@ -219,6 +219,41 @@
 - **Consequences:** `listing_unlisted` (409) covers both cases. If owners ask for "undo delete",
   add the column then; nothing in the data model blocks it.
 
+### ADR-025 · A parcel is a booking request on a trip
+
+- **Status:** Accepted
+- **Date:** 29 December 2026
+- **Context:** Members travelling to an airport, another city or across town can carry things for
+  others, and passengers over the airline's limit need someone on their flight to take half a kilo.
+  Whoever carries it answers for it, so nothing may reach them undeclared.
+- **Decision:** A trip is an eighth listing kind with a `listing_trip` row beside it. A parcel is a
+  `booking_request` with a `parcel` row beside it: declared contents, weight, value, and a photo of
+  it wrapped that is `NOT NULL`. Excess luggage is the same row with a different purpose and one
+  extra rule, the same flight number on both sides. The price is per started half kilo, so an amount
+  is still a whole rate times a whole count.
+- **Alternatives:** A parcel service with its own state machine (a second copy of accept, audit,
+  chat and pricing); a rate per kilo times grams (needs a rounding rule for money); letting the photo
+  follow after acceptance (the traveller would be agreeing to something they had not seen).
+- **Consequences:** Trips appear in the feed, search and map like any listing. Search needed one
+  addition: a trip is titled by its places, so its index row also carries the word "parcel". A trip is limited by
+  weight, so it bypasses the calendar on both sides. The photo cannot be corrected: a mistake means
+  cancelling and asking again.
+
+### ADR-026 · A sender is ID checked, and a delivery ends with the sender's code
+
+- **Status:** Accepted
+- **Date:** 29 December 2026
+- **Context:** Whoever carries a parcel answers for it, so somebody must have seen who sent it. And
+  either side could mark a parcel delivered alone, which decides whether the traveller is paid.
+- **Decision:** Sending needs the `IDENTITY` check; carrying does not. The traveller marks a parcel
+  delivered, the sender gets a six-digit code, and the traveller entering it completes the request.
+  A payout counts only settled payments whose request completed.
+- **Alternatives:** A code sent to the receiver (they are not a member, and there is no SMS
+  provider); the code in Redis like the sign-in OTP (losing it would leave a traveller unpaid).
+- **Consequences:** The check is read by hand, so nobody unchecked can hand over excess luggage at
+  the desk on the day. A sender who withholds the code blocks the payment, and that needs a dispute
+  flow that does not exist yet.
+
 ---
 
 ## Open decisions (need an owner)
@@ -227,6 +262,7 @@
 | --- | --- | --- |
 | OD-1 | **Launch geography.** Which one or two neighbourhoods first? | Pune (prototype) vs Berlin (seed). Changes the seed, the fallback point and the phone format. See [01](01-product-vision.md#two-business-decisions-still-open) |
 | OD-2 | **Liability on damage.** A handover checklist with photos above a value threshold? | Cheap now, expensive later |
+| OD-5 | **Is it legal to carry other members' parcels by air, and on what terms?** | Airline and customs rules need a legal read before launch |
 | OD-3 | Offers: a `COUNTERED` state and `proposed_amount_minor` on the existing request machine, not a separate negotiation table | Recommended in `poc.md` Part 5 |
 | OD-4 | Trust numbers (`profile.rating_avg`, `completed_count`) via a Kafka Streams job over `radius.request.v1` | Recommended; parked in Block A |
 

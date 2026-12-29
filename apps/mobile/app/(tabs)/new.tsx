@@ -6,9 +6,9 @@ import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { ApiError, api, uploadPhoto } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { KINDS, KIND_LABEL, UNITS } from '@/lib/format';
+import { KINDS, KIND_LABEL, MODES, MODE_LABEL, UNITS, toGrams, today } from '@/lib/format';
 import { useTheme } from '@/lib/useTheme';
-import type { ListingKind, Unit } from '@/lib/types';
+import type { ListingKind, TripMode, Unit } from '@/lib/types';
 
 export default function NewListingScreen() {
   const { s, colors } = useTheme();
@@ -22,6 +22,12 @@ export default function NewListingScreen() {
   const [unit, setUnit] = useState<Unit>('DAY');
   const [deposit, setDeposit] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [travelDate, setTravelDate] = useState(today());
+  const [mode, setMode] = useState<TripMode>('FLIGHT');
+  const [flightNo, setFlightNo] = useState('');
+  const [spare, setSpare] = useState('');
   const [photo, setPhoto] = useState<{ uri: string; mimeType: string } | null>(null);
 
   const vocabulary = useQuery({ queryKey: ['tags'], queryFn: () => api.tags.all() });
@@ -29,6 +35,19 @@ export default function NewListingScreen() {
   const toMinor = (value: string) => (value.trim() === '' ? null : Math.round(Number(value) * 100));
   const isNeed = kind === 'OPEN_NEED';
   const isSale = kind === 'SELL_ITEM';
+  const isTrip = kind === 'PARCEL_CARRY';
+  const spareGrams = toGrams(spare);
+  // A trip names itself. The place names have to be in the title, because that
+  // is what search reads.
+  const heading = title.trim() || (isTrip ? `${from.trim()} to ${to.trim()}` : '');
+  const tripReady =
+    !isTrip ||
+    (from.trim() !== '' &&
+      to.trim() !== '' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(travelDate) &&
+      spareGrams !== null &&
+      price.trim() !== '' &&
+      (mode !== 'FLIGHT' || flightNo.trim() !== ''));
 
   const publish = useMutation({
     mutationFn: async () => {
@@ -40,17 +59,27 @@ export default function NewListingScreen() {
       const { lat, lon } = me;
       const listing = await api.listings.create({
         kind,
-        title: title.trim(),
+        title: heading,
         description: description.trim() || null,
         priceMinor: isNeed || isSale ? null : toMinor(price),
-        unit: isNeed || isSale ? null : unit,
-        depositMinor: toMinor(deposit) ?? 0,
+        unit: isNeed || isSale || isTrip ? null : unit,
+        depositMinor: isTrip ? 0 : (toMinor(deposit) ?? 0),
         buyPriceMinor: isSale ? toMinor(price) : null,
         // Never a made-up point. The home point is already rounded to
         // ~100 m, which is what a listing should carry.
         lat,
         lon,
         tags,
+        trip: isTrip
+          ? {
+              travelDate,
+              fromLabel: from.trim(),
+              toLabel: to.trim(),
+              mode,
+              flightNo: mode === 'FLIGHT' ? flightNo.trim() : null,
+              spareGrams,
+            }
+          : null,
       });
       if (photo) {
         const key = await uploadPhoto(photo.uri, photo.mimeType);
@@ -63,6 +92,10 @@ export default function NewListingScreen() {
       setDescription('');
       setPrice('');
       setDeposit('');
+      setFrom('');
+      setTo('');
+      setFlightNo('');
+      setSpare('');
       setPhoto(null);
       setTags([]);
       router.push(`/l/${listing.id}`);
@@ -93,7 +126,7 @@ export default function NewListingScreen() {
   // A listing is placed at the member's home point. Without one there is nowhere
   // honest to put it, so the form says so instead of guessing.
   const noLocation = me.lat == null || me.lon == null;
-  const cannotPublish = publish.isPending || title.trim().length < 3 || noLocation;
+  const cannotPublish = publish.isPending || heading.length < 3 || !tripReady || noLocation;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
@@ -106,11 +139,63 @@ export default function NewListingScreen() {
         ))}
       </View>
 
+      {isTrip ? (
+        <>
+          <Text style={s.muted}>
+            Going somewhere with room in your bag? Carry a neighbour&apos;s parcel to the airport, across town or to
+            another city, or take someone&apos;s excess luggage on your flight.
+          </Text>
+          <TextInput
+            style={s.input}
+            value={from}
+            onChangeText={setFrom}
+            maxLength={80}
+            placeholder="Leaving from"
+            placeholderTextColor={colors.muted}
+          />
+          <TextInput
+            style={s.input}
+            value={to}
+            onChangeText={setTo}
+            maxLength={80}
+            placeholder="Going to (a city, an area, the airport)"
+            placeholderTextColor={colors.muted}
+          />
+          <Text style={s.tiny}>Travel date (YYYY-MM-DD)</Text>
+          <TextInput style={s.input} value={travelDate} onChangeText={setTravelDate} placeholder={today()} />
+          <View style={s.wrap}>
+            {MODES.map((m) => (
+              <Pressable key={m} style={[s.chip, mode === m && s.chipOn]} onPress={() => setMode(m)}>
+                <Text style={[s.chipText, mode === m && s.chipTextOn]}>{MODE_LABEL[m]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {mode === 'FLIGHT' ? (
+            <TextInput
+              style={s.input}
+              value={flightNo}
+              onChangeText={setFlightNo}
+              autoCapitalize="characters"
+              placeholder="Flight number, like 6E 2043"
+              placeholderTextColor={colors.muted}
+            />
+          ) : null}
+          <TextInput
+            style={s.input}
+            value={spare}
+            onChangeText={setSpare}
+            keyboardType="decimal-pad"
+            placeholder="Room to spare, in kg"
+            placeholderTextColor={colors.muted}
+          />
+        </>
+      ) : null}
+
       <TextInput
         style={s.input}
         value={title}
         onChangeText={setTitle}
-        placeholder="Aluminium ladder, 3 m"
+        placeholder={isTrip ? 'Title (optional)' : 'Aluminium ladder, 3 m'}
         placeholderTextColor={colors.muted}
       />
 
@@ -130,10 +215,10 @@ export default function NewListingScreen() {
             value={price}
             onChangeText={setPrice}
             keyboardType="decimal-pad"
-            placeholder={isSale ? 'Sale price ₹' : 'Rate ₹'}
+            placeholder={isSale ? 'Sale price ₹' : isTrip ? 'Rate per half kilo ₹ (0 for a favour)' : 'Rate ₹'}
             placeholderTextColor={colors.muted}
           />
-          {!isSale ? (
+          {!isSale && !isTrip ? (
             <View style={s.wrap}>
               {UNITS.slice(0, 3).map((u) => (
                 <Pressable key={u} style={[s.chip, unit === u && s.chipOn]} onPress={() => setUnit(u)}>
@@ -145,7 +230,7 @@ export default function NewListingScreen() {
         </View>
       ) : null}
 
-      {!isNeed ? (
+      {!isNeed && !isTrip ? (
         <TextInput
           style={s.input}
           value={deposit}

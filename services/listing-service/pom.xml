@@ -12,7 +12,7 @@
 
   <artifactId>listing-service</artifactId>
   <name>Radius Listing Service</name>
-  <description>One listing table for seven kinds, photos, availability, and the nearby feed.</description>
+  <description>One listing table for eight kinds, photos, availability, and the nearby feed.</description>
 
   <dependencies>
     <dependency>

@@ -40,6 +40,13 @@ class QueryParserTest {
     }
 
     @Test
+    void a_parcel_points_at_trips_and_a_luggage_box_does_not() {
+        assertThat(parser.parse("send a parcel to mumbai").kinds()).containsExactly("PARCEL_CARRY");
+        assertThat(parser.parse("excess luggage on my flight").kinds()).contains("PARCEL_CARRY");
+        assertThat(parser.parse("luggage box for the car").kinds()).doesNotContain("PARCEL_CARRY");
+    }
+
+    @Test
     void does_not_match_a_word_inside_another_word() {
         // "van" must not fire on "advanced"
         assertThat(parser.parse("advanced photography course").kinds()).doesNotContain("SPACE_OR_VEHICLE");

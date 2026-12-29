@@ -38,6 +38,10 @@ radius:
     payment-url: ${PAYMENT_SERVICE_URL:http://localhost:8085}
   booking:
     expiry-interval-ms: 60000
+  # Read-only here: to show the photo of a wrapped parcel. listing-service signs the uploads.
+  s3:
+    bucket: ${S3_BUCKET:radius-photos}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:http://localhost:9000}
   security:
     public-paths:
       - /actuator/health/**

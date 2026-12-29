@@ -50,16 +50,17 @@ not a role"*.
 | **Search in plain language**, e.g. "I need someone who knows video editing and lives within 5 km" | Yes | Web and mobile |
 | Search with structured filters (kind, keyword, radius, sort) | Yes | Web |
 | See results on a **map** | Yes | Web only |
-| **List something** (7 kinds) with photo, price, deposit and tags | Yes | Web (3 steps), mobile (1 page) |
+| **List something** (8 kinds) with photo, price, deposit and tags | Yes | Web (3 steps), mobile (1 page) |
 | **Request / book** a listing and see a server-computed price breakdown | Yes | Web and mobile |
 | **Chat** with the other side of a booking in real time | Yes | Web and mobile |
 | Accept → hand over → complete a booking. Booked days block the calendar | Yes | Web and mobile |
+| Offer room in your bag on a trip, and **carry a declared, photographed parcel** or a fellow passenger's excess luggage | Yes | Web and mobile |
 | Comment on a listing, rate it, report it | Yes | Web only |
 | Get an **"ID checked"** badge, then a **"Professional"** badge | Yes, reviewed by hand | Web only |
 | Pay in the app, have deposits held, receive payouts | **Ledger only.** The gateway is a sandbox and the fee is ₹0 | API only |
 | Notifications inbox | API and stream exist; **no UI yet** | — |
 
-## The seven listing kinds
+## The eight listing kinds
 
 | Kind | Example | Price shape |
 | --- | --- | --- |
@@ -70,6 +71,7 @@ not a role"*.
 | `TEACHING` | Video editing basics, guitar | rate per session |
 | `SPACE_OR_VEHICLE` | Van, weekends only | rate per day + deposit |
 | `OPEN_NEED` | "Anyone got a sewing machine?" | no price; a request for supply |
+| `PARCEL_CARRY` | Bengaluru to Mumbai, 3 kg to spare | rate per half kilo (₹0 for a favour) |
 
 ## Product principles
 

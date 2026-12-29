@@ -8,9 +8,10 @@ export type ListingKind =
   | 'SKILL_FOR_HIRE'
   | 'TEACHING'
   | 'SPACE_OR_VEHICLE'
-  | 'OPEN_NEED';
+  | 'OPEN_NEED'
+  | 'PARCEL_CARRY';
 
-export type Unit = 'HOUR' | 'DAY' | 'WEEK' | 'SESSION' | 'ITEM';
+export type Unit = 'HOUR' | 'DAY' | 'WEEK' | 'SESSION' | 'ITEM' | 'HALF_KG';
 
 export type RequestStatus =
   | 'SENT'
@@ -78,6 +79,19 @@ export interface Owner {
   trade: string | null;
 }
 
+export type TripMode = 'FLIGHT' | 'TRAIN' | 'BUS' | 'CAR' | 'TWO_WHEELER' | 'OTHER';
+
+/** The journey behind a PARCEL_CARRY listing. */
+export interface Trip {
+  travelDate: string;
+  fromLabel: string;
+  toLabel: string;
+  mode: TripMode;
+  /** Null for a guest, and on anything that is not a flight. */
+  flightNo: string | null;
+  spareGrams: number;
+}
+
 export interface ListingCard {
   id: string;
   kind: ListingKind;
@@ -96,6 +110,8 @@ export interface ListingCard {
   /** Null until somebody rates. Zero would read as a rating of zero. */
   ratingAvg: number | null;
   ratingCount: number;
+  /** Only on PARCEL_CARRY. */
+  trip: Trip | null;
 }
 
 export interface Photo {
@@ -132,6 +148,8 @@ export interface Listing {
   homeVisit: boolean;
   ratingAvg: number | null;
   ratingCount: number;
+  /** Only on PARCEL_CARRY. */
+  trip: Trip | null;
 }
 
 /* ---- the conversation around a listing --------------------------------- */
@@ -234,6 +252,44 @@ export interface Transition {
   at: string;
 }
 
+export type ParcelPurpose = 'PARCEL' | 'EXCESS_LUGGAGE';
+
+/** What the sender declared. Written once, so both sides always see the same thing. */
+export interface Parcel {
+  purpose: ParcelPurpose;
+  contents: string;
+  weightGrams: number;
+  declaredValueMinor: number;
+  wrappedPhotoUrl: string;
+  fromLabel: string;
+  toLabel: string;
+  mode: TripMode;
+  flightNo: string | null;
+  /** Null to the traveller until they accept, and always on excess luggage. */
+  receiverName: string | null;
+  receiverPhone: string | null;
+  declaredAt: string;
+  /** When the traveller said it was delivered. */
+  deliveryClaimedAt: string | null;
+  /** Only the sender is ever sent this. The traveller has to be given it. */
+  deliveryCode: string | null;
+  deliveryCodeLocked: boolean;
+}
+
+export interface NewParcel {
+  listingId: string;
+  purpose: ParcelPurpose;
+  contents: string;
+  weightGrams: number;
+  declaredValueMinor: number;
+  wrappedPhotoKey: string;
+  nothingProhibited: boolean;
+  flightNo: string | null;
+  receiverName: string | null;
+  receiverPhone: string | null;
+  message?: string;
+}
+
 export interface BookingRequest {
   id: string;
   listingId: string;
@@ -252,6 +308,8 @@ export interface BookingRequest {
   unreadCount: number;
   iAmOwner: boolean;
   history: Transition[];
+  /** Only when the request is to carry something on a trip. */
+  parcel: Parcel | null;
 }
 
 export interface ChatMessage {

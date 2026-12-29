@@ -17,9 +17,9 @@ Implements [Radius Build Plan.dc.html](design/Radius%20Build%20Plan.dc.html).
 | Phases partial | 04 (verification + moderation, ~⅔), 05 (ledger works, gateway is a sandbox) |
 | Services | 7 Spring Boot modules + `common`, all healthy behind the gateway |
 | Clients | Next.js web (complete), Expo mobile (no map screen, no comments or ratings) |
-| Tests | 13 classes / 69 tests, green on a clean build (16 October 2026). **No integration tests.** |
+| Tests | 18 classes / 108 tests, green (29 December 2026). **No integration tests.** |
 | Currency | INR (₹), `en-IN` grouping |
-| Last verified | 27 August 2026 — clean build, 47 tests green, `V4` applied, all services UP, and Block A exercised end to end over the public API (34 checks) |
+| Last verified | 27 August 2026 — clean build, 47 tests green, `V4` applied, all services UP, and Block A exercised end to end over the public API (34 checks). Parcels on 29 December 2026, on five of the seven services; see [Parcels](#parcels-requested-29-december-2026-) |
 
 Legend used throughout: `[x]` built · `[~]` partial · `[ ]` not started
 
@@ -47,7 +47,7 @@ Legend used throughout: `[x]` built · `[~]` partial · `[ ]` not started
 | --- | --- | --- |
 | `api-gateway` | 8080 | Routing, JWT verification at the edge, Redis rate limiting, CORS |
 | `user-service` | 8081 | Accounts, phone OTP, rotating refresh tokens, profiles, tag vocabulary |
-| `listing-service` | 8082 | Listings (all seven kinds), photos, availability, the nearby feed |
+| `listing-service` | 8082 | Listings (all eight kinds), photos, availability, the nearby feed |
 | `search-service` | 8083 | Read model of every live listing and member; sentence parsing; the map |
 | `booking-service` | 8084 | Request state machine, price breakdown, chat over STOMP |
 | `payment-service` | 8085 | Fee configuration, payments, deposit holds, payouts |
@@ -83,7 +83,7 @@ and one more thing to fail, for a lookup the platform already does.
 
 ## Phase 01 — Listings and the nearby feed `[x]`
 
-- [x] One `listing` table covering all seven kinds: `RENT_ITEM`, `SELL_ITEM`, `TRADE_SERVICE`,
+- [x] One `listing` table, first covering seven kinds: `RENT_ITEM`, `SELL_ITEM`, `TRADE_SERVICE`,
       `SKILL_FOR_HIRE`, `TEACHING`, `SPACE_OR_VEHICLE`, `OPEN_NEED`
 - [x] `listing_photo`, `listing_tag`, `availability_rule`, `availability_block`
 - [x] `search_vector` maintained by trigger from title, description and tag labels, GIN-indexed;
@@ -274,6 +274,30 @@ per-request statements, the dashboard payouts view.
       and the legend changed from `13 within 5 km` to `7 in view · 6 outside · 800 m across`,
       because the old text became a lie the moment you zoomed.
 
+## Parcels, requested 29 December 2026 `[~]`
+
+Someone going to the airport, another city or across town can carry things for other members.
+Partial because no one has clicked through the screens yet; the backend is built and exercised.
+
+- [x] **Trips.** An eighth listing kind, `PARCEL_CARRY`, with a `listing_trip` row: route, date,
+      mode, flight number, spare weight (`listing V5`). Departed trips are unlisted by a sweep
+- [x] **Parcels.** A booking request with a `parcel` row (`booking V3`): declared contents, weight,
+      value, who collects it, and a photo of it wrapped, without which it cannot be sent
+- [x] **Excess airport luggage.** The same row with a different purpose. Both people must be on the
+      same flight, and `GET /api/listings/on-flight` finds that person wherever they posted from
+- [x] **Custody.** Only the traveller can confirm receipt; no delivery before it, no cancelling
+      after it
+- [x] **Senders are ID checked first.** `id_check_first`, from the same projection that gates home
+      visits. Travellers are not required to be; their badge shows if they are
+- [x] **Delivery code.** The traveller marks it delivered, the sender gets a six-digit code, and the
+      traveller has to enter it to finish. Five tries, then only the sender can make a new one
+- [x] **Paid on delivery.** A payout only counts payments whose request completed (`payment V3`).
+      This holds for every kind of booking, not just parcels
+- [x] **Search.** "parcel" and "excess luggage" find trips (`search V3`)
+- [~] **Web and mobile screens**: post a trip, find someone on my flight, send a parcel, see what was
+      declared. Both typecheck and the web app builds; **not yet clicked through**, and no photo has
+      gone through a real upload in this flow
+
 ## What has actually been run
 
 Not "should work" — exercised against the running stack:
@@ -328,6 +352,31 @@ Block A, exercised over the gateway on 27 August 2026 — 34 checks, all passing
 - A member removing their own rating (the average going back to `null`, not zero) and then
   rating that listing again — the restore path, which is the thing running it caught
 
+Parcels, exercised on 29 December 2026 with real Postgres, Kafka and Redis: 60 checks straight at
+listing-, booking- and payment-service, and before the delivery code was added, 6 through the
+gateway and 7 on search. user-service, notification-service, MinIO and the screens were not part
+of it; the ID check was set in the projection by hand:
+
+- A sender whose ID is not checked refused as `id_check_first`
+- Twenty wrong codes sent at the same moment: five looked at, fifteen `code_locked`, and then the
+  right code refused too until the sender made a new one
+- A settled payment staying unpayable through all of that, and becoming payable once the right code
+  went in
+
+- A request with no wrapped photo refused as `wrapped_photo_required`, one using another member's
+  photo as `bad_photo`, and no request row left behind by any refusal
+- 700 g priced as two half kilos; half a kilo of excess luggage joining a trip that already had a
+  parcel; the next parcel refused at accept as `over_capacity`, and the weight coming back when
+  the traveller cancelled one
+- Excess luggage refused on a different flight and on a car journey
+- The sender refused when they tried to confirm receipt; delivery refused before receipt; cancelling
+  refused after it; the receiver's number hidden from the traveller before accepting and after
+  delivery
+- An accepted parcel leaving the calendar open, while an accepted ladder still blocked its days
+- A trip aged past its date being unlisted by the sweep, with `trip_departed` on the topic
+- Searching "parcel" finding **nothing**, because a trip's title only names places. Unit tests had
+  passed; running it caught it, and `search V3` fixed it
+
 ---
 
 # Part 2 — Design decisions worth knowing
@@ -357,6 +406,29 @@ actually type.
 
 **Photos never touch the JVM.** Pre-signed PUT, then attach the key.
 
+**A parcel is a booking request, not a new thing.** It needs what a booking already has: someone
+asks, someone accepts, every step is recorded, and the two can talk. The cost is a few branches in
+`RequestService` where a trip differs, which is less than a second state machine to keep honest.
+
+**The wrapped photo comes with the request, not after it.** The traveller is agreeing to carry that
+particular package, so they see it before they say yes. The column is `NOT NULL`, so no later
+endpoint can forget the rule. The price is that a wrong photo means cancelling and asking again.
+
+**Parcels are priced per started half kilo.** A rate per kilo times grams needs rounding, and money
+here never rounds. Half a kilo is also the size of the problem at a check-in desk.
+
+**A trip fills by weight, not by day.** One bag holds several parcels, so an accepted one must not
+close the date. Delivered parcels still count, because the bag was that full when it left.
+
+**A delivery takes both people.** If either side could finish it alone, a traveller could be paid
+for a parcel that never arrived, or a sender could refuse to say that it had. The code sits with
+the sender and the button with the traveller. A wrong try is counted even though the request is
+refused, so guessing runs out. The gap left is a sender who never gives the code: that needs a
+person to decide, and there is no dispute flow yet.
+
+**"On my flight" ignores the radius.** Everything else here is closest first. A passenger over the
+limit needs somebody on the same plane, who posted from the other side of the city.
+
 **The tokens.** 15-minute access, 30-day rotating refresh with a server-side row. Both clients
 serialise refreshes so five parallel 401s do not rotate five times and log the member out.
 
@@ -373,8 +445,8 @@ serialise refreshes so five parallel 401s do not rotate five times and log the m
   *listing* rating columns, not these two. The Kafka Streams job in the backlog is their owner.
 - **The gateway payment is a sandbox.** The reference is synthesised — but the webhook path,
   the idempotency and the deposit lifecycle around it are real.
-- **Nothing proves the event paths end to end.** 69 unit tests cover the state machine, the fee
-  arithmetic, the query parser, the geo rounding and the auth endpoints. The Testcontainers
+- **Nothing proves the event paths end to end.** 108 unit tests cover the state machine, the fee
+  arithmetic, the query parser, the geo rounding, the parcel rules and the auth endpoints. The Testcontainers
   layer that would assert "accept a request → the calendar blocked those days" does not exist.
 - **`poc/` is five empty directories.** Leftover scaffolding, zero files, untracked by git
   (git cannot represent empty directories). Delete with `rmdir /s /q poc` — it currently
@@ -447,6 +519,15 @@ Built and exercised — see *Block A* in Part 1 for what landed and why. What is
       tags — one existing query)
 - [ ] Sold / Rented badge instead of deleting — keeps the neighbourhood looking active
 - [ ] "Member since" and response rate on the profile
+
+## Parcels — what is left
+
+- [ ] Click through both clients, including a real photo upload and the camera on a phone
+- [ ] Get a legal read on carrying goods for others by air
+- [ ] ID check screen on mobile. Senders need the check, and today they can only get it on the web
+- [ ] Move parcel photos out of the publicly readable bucket, together with ID evidence
+- [ ] A dispute flow for a sender who will not give the code, or a parcel that never arrives
+- [ ] Add a trip to `infra/seed/seed.mjs`
 
 ## Backlog predating v2
 

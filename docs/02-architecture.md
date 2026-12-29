@@ -104,7 +104,7 @@ databases, so no service can join across them. See [05](05-data-model.md).
 | --- | --- | --- | --- | --- | --- |
 | **api-gateway** | 8080 | Nothing. Stateless edge | — | — | Every service (routing) |
 | **user-service** | 8081 | Accounts, phone OTP, refresh tokens, profiles + home point, tag vocabulary, ID/professional checks, professional profiles, roles | `radius.user.v1`, `radius.notification.v1` | — | — |
-| **listing-service** | 8082 | Listings (7 kinds), photos, weekly availability, calendar blocks, nearby feed, comments, ratings, reports, comment bans | `radius.listing.v1` | `radius.user.v1`, `radius.request.v1` | MinIO (presign) |
+| **listing-service** | 8082 | Listings (8 kinds), photos, weekly availability, calendar blocks, nearby feed, comments, ratings, reports, comment bans | `radius.listing.v1` | `radius.user.v1`, `radius.request.v1` | MinIO (presign) |
 | **search-service** | 8083 | **Nothing authoritative.** A rebuildable read model of listings + members, saved searches, the sentence parser, the map | `radius.notification.v1` (digest) | `radius.listing.v1`, `radius.user.v1` | — |
 | **booking-service** | 8084 | Booking requests and their state machine, transition audit, chat messages, price breakdown | `radius.request.v1`, `radius.notification.v1` | — | listing-service (`/internal/listings`), payment-service (`/internal/fees`) |
 | **payment-service** | 8085 | Fee config, payments, deposit holds, payouts, gateway webhook log | `radius.payment.v1` | `radius.request.v1` | — |

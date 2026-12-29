@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { FlightFinder } from '@/components/FlightFinder';
 import { ListingTile } from '@/components/ListingTile';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -72,6 +73,8 @@ export default function FeedPage() {
           </button>
         ))}
       </div>
+
+      {kind === 'PARCEL_CARRY' && <FlightFinder />}
 
       {feed.isPending && <div className="skeleton" />}
 
